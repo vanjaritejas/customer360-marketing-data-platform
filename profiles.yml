@@ -18,3 +18,9 @@ customer360:
       database: "{{ env_var('SNOWFLAKE_DATABASE', 'CUSTOMER360') }}"
       schema: dev
       threads: 4
+    # Ablation build used by the website: same models with the junk-phone
+    # guardrail switched off, written to a separate file so dev is untouched.
+    ablation:
+      type: duckdb
+      path: warehouse/ablation.duckdb
+      threads: 4

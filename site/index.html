@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Customer 360 Marketing Data Platform</title>
+  <meta name="description" content="A dbt + DuckDB customer data platform: identity resolution, multi-touch attribution, holdout incrementality and consent-safe audience activation, with results from the latest CI build.">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<div class="viz-root">
+
+<header class="hero">
+  <div class="wrap">
+    <p class="eyebrow">Data engineering project</p>
+    <h1>Customer 360 Marketing Data Platform</h1>
+    <p class="lede">Messy marketing data from 11 sources goes in. Out come trusted customer profiles, attribution and incrementality numbers a marketer can act on, and audience files that only ever contain consented customers.</p>
+    <div class="links">
+      <a class="btn primary" href="https://github.com/vanjaritejas/customer360-marketing-data-platform">View code on GitHub</a>
+      <a class="btn" href="dbt-docs/index.html">Browse the data catalog</a>
+    </div>
+    <p class="build-meta" id="build-meta">Loading results…</p>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <section aria-labelledby="h-stats" class="stats-section">
+    <h2 id="h-stats" class="visually-hidden">Headline results</h2>
+    <div class="stats" id="stats"></div>
+  </section>
+
+  <section aria-labelledby="h-problem">
+    <h2 id="h-problem">The problem</h2>
+    <div class="two-col">
+      <p>A retailer sees the same customer as an ecommerce account, a CRM contact, an email address in the ESP, several anonymous devices on web and app, and a lead from a sign-up form, each with different identifiers and formatting. Marketing needs to know who the customer is, which campaigns actually drive revenue, and who can legally be targeted.</p>
+      <p>This project builds the tested data layer between those source systems and the people, ad platforms and models that use the data. It runs on synthetic data from a generator that is messy on purpose: mixed-case emails, six phone formats, duplicate CRM contacts, placeholder phone numbers, double-loaded orders, and consent that changes over time.</p>
+    </div>
+  </section>
+
+  <section aria-labelledby="h-stack">
+    <h2 id="h-stack">What I used</h2>
+    <div class="stack">
+      <article><h3>dbt Core</h3><p>34 models in staging, intermediate, mart, activation and evaluation layers. Incremental models, seeds, Jinja macros, generic and singular tests, source freshness SLAs, docs.</p></article>
+      <article><h3>DuckDB</h3><p>Local, free warehouse. Reads the raw CSV landing zone directly, so anyone can clone the repo and build it in seconds.</p></article>
+      <article><h3>SQL + Jinja</h3><p>Graph-based identity resolution, sessionization, five attribution models, a two-proportion z-test, and adapter-dispatched macros so the SQL also targets Snowflake.</p></article>
+      <article><h3>Python</h3><p>A deterministic synthetic-data generator with ground truth, a reverse-ETL dry run that writes Conversions-API payloads, and the export that feeds this page.</p></article>
+      <article><h3>GitHub Actions</h3><p>CI on every push and pull request: generate data, build, test, check freshness, run the activation dry run, then publish this site and the dbt docs.</p></article>
+      <article><h3>Snowflake-ready</h3><p>A Snowflake profile and cross-database macros for SHA-256, regex, epoch and casing. CI only exercises DuckDB.</p></article>
+    </div>
+  </section>
+
+  <section aria-labelledby="h-arch">
+    <h2 id="h-arch">How the data flows</h2>
+    <ol class="flow">
+      <li><span class="step">1</span><h3>Raw sources</h3><p>Ecommerce, CRM, email, web/app, ad spend, consent, leads, experiments</p><p class="volume" id="vol-raw"></p></li>
+      <li><span class="step">2</span><h3>Staging</h3><p>Type, normalize emails and phones, de-duplicate retried loads</p></li>
+      <li><span class="step">3</span><h3>Identity graph</h3><p>Link identifiers into one customer, drop junk phones</p></li>
+      <li><span class="step">4</span><h3>Customer 360</h3><p>Profile, history, engagement, consent, lifecycle, RFM, CLV, features</p></li>
+      <li><span class="step">5</span><h3>Measurement</h3><p>Attribution, ROAS, holdout incrementality, acquisition funnel</p></li>
+      <li><span class="step">6</span><h3>Activation</h3><p>Consented, hashed audiences and conversion events</p></li>
+    </ol>
+  </section>
+
+  <section aria-labelledby="h-identity" class="result">
+    <div class="result-head">
+      <h2 id="h-identity">Identity resolution</h2>
+      <p>Each record that holds two identifiers adds an edge to a graph, and each connected component becomes one customer. Because the data is synthetic, the match can be scored against the true person behind every identifier.</p>
+    </div>
+    <figure class="chart-card">
+      <figcaption><strong>Pairwise precision and recall, with and without the junk-phone guardrail</strong><span>A phone shared by more than 3 emails is treated as a placeholder and its edges are dropped. Both builds run in CI on every push.</span></figcaption>
+      <div class="chart" id="chart-identity"></div>
+      <p class="callout" id="identity-callout"></p>
+      <details><summary>Show table</summary><div id="table-identity"></div></details>
+    </figure>
+  </section>
+
+  <section aria-labelledby="h-attr" class="result">
+    <div class="result-head">
+      <h2 id="h-attr">Attribution: the model changes the story</h2>
+      <p>Each order's touchpoints are the customer's sessions in the 30 days before it. Credit is split five ways (first-touch, last-touch, linear, time-decay, position-based). Tests check that credit sums to 1 and that attributed revenue equals recognized revenue.</p>
+    </div>
+    <figure class="chart-card">
+      <figcaption><strong>Return on ad spend by campaign, under three attribution models</strong><span>Attributed revenue divided by spend, over two years of paid media</span></figcaption>
+      <div class="legend" id="legend-roas"></div>
+      <div class="chart" id="chart-roas"></div>
+      <p class="callout" id="roas-callout"></p>
+      <details><summary>Show table</summary><div id="table-roas"></div></details>
+    </figure>
+  </section>
+
+  <section aria-labelledby="h-inc" class="result">
+    <div class="result-head">
+      <h2 id="h-inc">Incrementality: did the campaign cause the sales?</h2>
+      <p>Attribution only shows correlation. A win-back email went to lapsed customers, and 20% of them were held out at random. The difference in 30-day conversion between the groups is what the campaign actually caused.</p>
+    </div>
+    <div class="two-charts">
+      <figure class="chart-card">
+        <figcaption><strong>30-day conversion rate</strong><span>Treatment received the email; holdout did not</span></figcaption>
+        <div class="chart" id="chart-inc"></div>
+        <details><summary>Show table</summary><div id="table-inc"></div></details>
+      </figure>
+      <figure class="chart-card">
+        <figcaption><strong>Lift, with 95% confidence interval</strong><span>Treatment minus holdout, in percentage points</span></figcaption>
+        <div class="chart" id="chart-ci"></div>
+        <p class="callout" id="inc-callout"></p>
+      </figure>
+    </div>
+  </section>
+
+  <section aria-labelledby="h-c360" class="result">
+    <div class="result-head">
+      <h2 id="h-c360">Customer 360 and activation</h2>
+      <p>One row per customer with lifecycle stage, RFM segment and an estimated 12-month CLV. Audiences come from a governed registry that records each audience's destination, required consent and owning team.</p>
+    </div>
+    <div class="two-charts">
+      <figure class="chart-card">
+        <figcaption><strong>Customers by lifecycle stage</strong><span>Relative to the last day of data</span></figcaption>
+        <div class="chart" id="chart-lifecycle"></div>
+        <details><summary>Show table</summary><div id="table-lifecycle"></div></details>
+      </figure>
+      <figure class="chart-card">
+        <figcaption><strong>Audience members who can be activated</strong><span>Members with the consent their destination requires, out of all members</span></figcaption>
+        <div class="legend" id="legend-aud"></div>
+        <div class="chart" id="chart-aud"></div>
+        <details><summary>Show table</summary><div id="table-aud"></div></details>
+      </figure>
+    </div>
+    <p class="note" id="export-note"></p>
+  </section>
+
+  <section aria-labelledby="h-dq" class="result">
+    <div class="result-head">
+      <h2 id="h-dq">Data quality</h2>
+      <p>Every build runs the full test suite. These business-rule tests guard the things that matter most. Each was checked by breaking the pipeline on purpose and confirming the test fails.</p>
+    </div>
+    <div class="dq">
+      <ul class="test-list" id="test-list"></ul>
+      <div class="chart-card breaks">
+        <h3>Deliberate breaks, and what caught them</h3>
+        <table>
+          <thead><tr><th>Break introduced</th><th>Caught by</th><th class="num">Rows flagged</th></tr></thead>
+          <tbody>
+            <tr><td>Removed the consent filter from the ad export</td><td>assert_activation_exports_are_consented</td><td class="num">418</td></tr>
+            <tr><td>Wrote plaintext email into the hashed column</td><td>is_sha256_hex</td><td class="num">594</td></tr>
+            <tr><td>Ran the identity graph with 1 iteration</td><td>assert_identity_graph_converged</td><td class="num">689</td></tr>
+            <tr><td>Turned off the junk-phone guardrail</td><td>assert_identity_resolution_quality</td><td class="num">1</td></tr>
+          </tbody>
+        </table>
+        <p class="fine">Checked once during development. The incremental sessions model was also confirmed to produce a table identical to a full rebuild after a late-arriving event.</p>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="h-limits">
+    <h2 id="h-limits">Limitations and next steps</h2>
+    <ul class="plain">
+      <li><strong>Synthetic data.</strong> The numbers show that the pipeline works and how to read the results. They are not real business results.</li>
+      <li><strong>Customer IDs can change</strong> when two identity components merge. Production needs an ID-persistence table.</li>
+      <li><strong>CLV is a heuristic.</strong> The next step is a fitted BG/NBD + Gamma-Gamma model.</li>
+      <li><strong>Phase 2:</strong> a PySpark sessionization job, an AI agent over the dbt catalog for data discovery and docs, probabilistic identity matching, and geo-holdout tests for paid media.</li>
+    </ul>
+  </section>
+
+</main>
+
+<footer class="wrap">
+  <p>Built by Tejas Vanjari. <a href="https://github.com/vanjaritejas/customer360-marketing-data-platform">Source on GitHub</a>. <span id="footer-meta"></span></p>
+</footer>
+
+<div class="tooltip" id="tooltip" role="status" aria-live="polite" hidden></div>
+</div>
+<script src="assets/app.js"></script>
+</body>
+</html>

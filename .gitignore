@@ -8,3 +8,5 @@ out/
 .user.yml
 __pycache__/
 .DS_Store
+site/data/
+site/dbt-docs/

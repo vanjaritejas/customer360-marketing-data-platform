@@ -1,9 +1,17 @@
-name: dbt CI
+name: dbt CI and project site
 
 on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
@@ -25,6 +33,13 @@ jobs:
       - name: Parse and compile
         run: dbt parse --profiles-dir .
 
+      # Ablation first: the same models with the junk-phone guardrail off,
+      # in a separate database, so the site can compare both builds.
+      - name: Ablation build (identity guardrail off)
+        run: >
+          dbt run --profiles-dir . --target ablation -s +eval_identity_resolution
+          --vars '{identity_max_emails_per_phone: 100000}'
+
       - name: Build models and run all data tests
         run: dbt build --profiles-dir .
 
@@ -34,14 +49,40 @@ jobs:
       - name: Activation dry run
         run: python scripts/activate.py
 
+      - name: Export results for the site
+        run: python scripts/export_site_data.py
+
       - name: Generate docs (data catalog)
-        run: dbt docs generate --profiles-dir .
+        run: |
+          dbt docs generate --static --profiles-dir .
+          mkdir -p site/dbt-docs
+          cp target/static_index.html site/dbt-docs/index.html
 
       - uses: actions/upload-artifact@v4
         with:
-          name: dbt-docs-and-payloads
+          name: dbt-artifacts-and-payloads
           path: |
-            target/index.html
             target/manifest.json
             target/catalog.json
+            target/run_results.json
             out/activation/
+
+      - name: Upload site
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    if: github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
