@@ -1,0 +1,13 @@
+version: 2
+
+seeds:
+  - name: audience_definitions
+    description: Governed audience registry - business definition, destination, required consent and owning team.
+    columns:
+      - name: audience_name
+        data_tests: [unique, not_null]
+      - name: required_consent
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [email_marketing, ads_personalization]

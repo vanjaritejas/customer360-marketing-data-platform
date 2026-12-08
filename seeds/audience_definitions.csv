@@ -1,0 +1,6 @@
+audience_name,description,destination,required_consent,owner
+cart_abandoners_7d,Added to cart in the last 7 days without ordering since,meta_ads,ads_personalization,lifecycle-marketing
+lapsed_high_value,At-risk or lapsed customers in the top 20% of lifetime revenue,meta_ads,ads_personalization,crm-marketing
+champions_lookalike_seed,RFM champions used as a lookalike seed for prospecting,meta_ads,ads_personalization,paid-media
+new_customer_welcome,First order in the last 30 days,esp,email_marketing,lifecycle-marketing
+b2b_ink_toner_replenishment,Business buyers with 30%+ ink/toner spend and no order in 45+ days,esp,email_marketing,b2b-marketing

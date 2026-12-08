@@ -1,0 +1,54 @@
+version: 2
+
+models:
+  - name: int_web__sessions
+    description: >
+      Clickstream sessionised with a 30-minute inactivity timeout. Incremental:
+      devices with newly loaded events are rebuilt and replaced.
+    columns:
+      - name: session_id
+        data_tests: [unique, not_null]
+      - name: channel
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [paid_search, paid_social, display, affiliate, email, organic_search, referral, direct]
+
+  - name: int_identity__edges
+    description: Pairs of identifiers observed on the same record. Junk phones are filtered out.
+  - name: int_identity__graph
+    description: Connected components of the identity graph (min-label propagation).
+    columns:
+      - name: node
+        data_tests: [unique, not_null]
+  - name: int_identity__customer_map
+    description: Identifier → customer_id lookup. The join key for every downstream model.
+    columns:
+      - name: node
+        data_tests: [unique, not_null]
+      - name: customer_id
+        data_tests: [not_null]
+      - name: identifier_type
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [email, phone, account_id, crm_contact_id, anonymous_id]
+
+  - name: int_customer__orders
+    columns:
+      - name: customer_id
+        data_tests: [unique, not_null]
+  - name: int_customer__engagement
+    columns:
+      - name: customer_id
+        data_tests: [unique, not_null]
+  - name: int_customer__consent
+    description: Conservative customer-level consent (any revocation or denial wins).
+    columns:
+      - name: customer_id
+        data_tests: [unique, not_null]
+  - name: int_customer__profile
+    description: Survivorship rules for contact details and attributes.
+    columns:
+      - name: customer_id
+        data_tests: [unique, not_null]

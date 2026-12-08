@@ -1,0 +1,8 @@
+version: 2
+
+models:
+  - name: eval_identity_resolution
+    description: >
+      Pairwise precision and recall of identity resolution against the synthetic
+      ground truth. Exists only because the data is synthetic; in production
+      you would score against a hand-labelled sample instead.

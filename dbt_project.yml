@@ -1,0 +1,43 @@
+name: customer360
+version: "1.0.0"
+config-version: 2
+profile: customer360
+
+model-paths: ["models"]
+macro-paths: ["macros"]
+test-paths: ["tests"]
+analysis-paths: ["analyses"]
+target-path: "target"
+clean-targets: ["target", "dbt_packages"]
+
+vars:
+  # Business clock. Defaults to the day the warehouse is built.
+  as_of_date: "{{ run_started_at.strftime('%Y-%m-%d') }}"
+  session_timeout_minutes: 30
+  attribution_lookback_days: 30
+  time_decay_half_life_days: 7
+  identity_max_iterations: 12
+  # Phones attached to more than this many distinct emails are treated as junk.
+  identity_max_emails_per_phone: 3
+  gross_margin_rate: 0.30
+  identity_min_precision: 0.98
+  identity_min_recall: 0.80
+
+models:
+  customer360:
+    +materialized: table
+    staging:
+      +schema: staging
+      +materialized: view
+    intermediate:
+      +schema: intermediate
+    marts:
+      +schema: marts
+    activation:
+      +schema: activation
+    evaluation:
+      +schema: evaluation
+
+data_tests:
+  customer360:
+    +severity: error

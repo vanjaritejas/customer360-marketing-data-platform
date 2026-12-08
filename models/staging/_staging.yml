@@ -1,0 +1,134 @@
+version: 2
+
+models:
+  - name: stg_ecommerce__customers
+    description: Ecommerce accounts with normalised email and phone. One row per account.
+    columns:
+      - name: account_id
+        data_tests: [unique, not_null]
+      - name: email
+        description: Lower-cased, trimmed email.
+        data_tests: [not_null]
+
+  - name: stg_ecommerce__orders
+    description: Order headers, de-duplicated on order_id (latest load wins).
+    columns:
+      - name: order_id
+        data_tests: [unique, not_null]
+      - name: order_status
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [completed, returned, cancelled]
+      - name: account_id
+        description: Null for guest checkouts.
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('stg_ecommerce__customers')
+                field: account_id
+
+  - name: stg_ecommerce__order_items
+    columns:
+      - name: order_item_id
+        data_tests: [unique, not_null]
+      - name: order_id
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('stg_ecommerce__orders')
+                field: order_id
+      - name: net_amount
+        data_tests:
+          - accepted_range:
+              arguments:
+                min_value: 0
+
+  - name: stg_crm__contacts
+    description: CRM contacts. Duplicates are intentional here; identity resolution merges them.
+    columns:
+      - name: crm_contact_id
+        data_tests: [unique, not_null]
+
+  - name: stg_esp__email_events
+    columns:
+      - name: email_event_id
+        data_tests: [unique, not_null]
+      - name: event_type
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [send, open, click, unsubscribe]
+      - name: campaign_id
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('stg_marketing__campaigns')
+                field: campaign_id
+
+  - name: stg_web__events
+    columns:
+      - name: event_id
+        data_tests: [unique, not_null]
+      - name: anonymous_id
+        data_tests: [not_null]
+      - name: event_type
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [page_view, product_view, identify, add_to_cart, checkout_completed]
+
+  - name: stg_ads__spend_daily
+    data_tests:
+      - min_row_count:
+          arguments:
+            min_rows: 1
+    columns:
+      - name: spend
+        data_tests:
+          - accepted_range:
+              arguments:
+                min_value: 0
+      - name: campaign_id
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('stg_marketing__campaigns')
+                field: campaign_id
+
+  - name: stg_marketing__campaigns
+    columns:
+      - name: campaign_id
+        data_tests: [unique, not_null]
+      - name: utm_campaign
+        data_tests: [unique, not_null]
+
+  - name: stg_cdp__consent_events
+    columns:
+      - name: consent_event_id
+        data_tests: [unique, not_null]
+      - name: email
+        data_tests: [not_null]
+      - name: purpose
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [email_marketing, ads_personalization]
+      - name: status
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [granted, denied, revoked]
+
+  - name: stg_cdp__lead_captures
+    columns:
+      - name: lead_id
+        data_tests: [unique, not_null]
+
+  - name: stg_experiments__assignments
+    columns:
+      - name: variant
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [treatment, holdout]

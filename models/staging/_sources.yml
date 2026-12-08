@@ -1,0 +1,52 @@
+version: 2
+
+sources:
+  - name: raw
+    description: >
+      Landing zone. Locally each table is a CSV in data/raw read by DuckDB
+      (all columns arrive as text, like a raw extract). On Snowflake the same
+      names resolve to tables in the RAW schema.
+    schema: raw
+    meta:
+      external_location: "read_csv('data/raw/{name}.csv', header = true, all_varchar = true)"
+    loaded_at_field: "cast(_loaded_at as timestamp)"
+    freshness:
+      warn_after: {count: 36, period: hour}
+      error_after: {count: 72, period: hour}
+    tables:
+      - name: ecommerce_customers
+        description: Registered ecommerce accounts (daily snapshot extract).
+      - name: orders
+        description: Ecommerce order headers. May contain duplicate rows from retried extracts.
+      - name: order_items
+        description: Order lines with SKU, category, price and discount.
+      - name: crm_contacts
+        description: CRM contacts (Salesforce-like). Contains duplicate contacts and placeholder phones.
+      - name: email_events
+        description: ESP engagement events (send, open, click, unsubscribe). 12-month retention.
+      - name: web_events
+        description: Web and app clickstream (Segment-like track/identify events).
+      - name: ad_spend_daily
+        description: Daily paid media delivery and spend by campaign.
+        freshness:
+          warn_after: {count: 48, period: hour}
+          error_after: {count: 96, period: hour}
+      - name: campaigns
+        description: Campaign registry maintained by marketing ops.
+        freshness: null
+      - name: consent_events
+        description: CDP consent log. Latest event per email and purpose wins.
+      - name: lead_captures
+        description: Prospect leads from lead-gen forms, pop-ups, sweepstakes and trade shows.
+        # low-volume source (~2 leads/day), so a quiet day is normal
+        freshness:
+          warn_after: {count: 7, period: day}
+          error_after: {count: 14, period: day}
+      - name: experiment_assignments
+        description: Randomised holdout assignments for incrementality tests.
+        freshness: null
+      - name: _truth_identity
+        description: >
+          Ground truth person for each identifier. Only exists because the data
+          is synthetic; used solely by the evaluation layer to score identity resolution.
+        freshness: null

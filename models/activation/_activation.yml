@@ -1,0 +1,39 @@
+version: 2
+
+
+models:
+  - name: audience_membership
+    description: Customer x audience with the consent each destination needs.
+    columns:
+      - name: is_activatable
+        data_tests: [not_null]
+
+  - name: export_ads_audiences
+    description: Hashed, consented audience file for ad platforms. No plaintext PII.
+    meta:
+      destination: meta_ads
+      contains_pii: false
+    columns:
+      - name: email_sha256
+        data_tests: [not_null, is_sha256_hex]
+      - name: phone_sha256
+        data_tests: [is_sha256_hex]
+      - name: external_id_sha256
+        data_tests: [not_null, is_sha256_hex]
+
+  - name: export_esp_audiences
+    description: Consented audience sync to the email platform.
+    meta:
+      destination: esp
+      contains_pii: true
+
+  - name: export_capi_conversions
+    description: Server-side purchase events for the last 7 days (Conversions API shape), consented customers only.
+    columns:
+      - name: event_id
+        description: order_id, for de-duplication against browser pixel events.
+        data_tests: [unique, not_null]
+      - name: em
+        data_tests: [not_null, is_sha256_hex]
+      - name: ph
+        data_tests: [is_sha256_hex]

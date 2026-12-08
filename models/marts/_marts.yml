@@ -1,0 +1,111 @@
+version: 2
+
+models:
+  - name: dim_customer_360
+    description: >
+      Unified customer profile: identity, contact details, purchase history,
+      engagement, consent, lifecycle stage, RFM segment and heuristic 12-month CLV.
+      One row per resolved customer.
+    meta:
+      owner: customer-data-ai
+      contains_pii: true
+    columns:
+      - name: customer_id
+        description: Stable hash of the identity-graph component.
+        data_tests: [unique, not_null]
+      - name: primary_email
+        description: Survivorship - ecommerce account, then login/checkout email, then CRM, then any linked email.
+        data_tests: [not_null]
+      - name: lifecycle_stage
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [prospect, new, active, at_risk, lapsed]
+      - name: rfm_segment
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [prospect, champions, loyal, promising, at_risk_valuable, hibernating, needs_attention]
+      - name: recency_score
+        data_tests:
+          - accepted_range:
+              arguments:
+                min_value: 1
+                max_value: 5
+      - name: predicted_clv_12m
+        data_tests:
+          - accepted_range:
+              arguments:
+                min_value: 0
+      - name: has_ads_consent
+        data_tests: [not_null]
+      - name: has_email_consent
+        data_tests: [not_null]
+
+  - name: customer_features
+    description: Feature table for personalisation and next-best-action models, with a rules-based baseline action.
+    columns:
+      - name: customer_id
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_customer_360')
+                field: customer_id
+      - name: share_ink_toner
+        data_tests:
+          - accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 1
+
+  - name: fct_orders
+    description: One row per order with totals and the resolved customer.
+    columns:
+      - name: order_id
+        data_tests: [unique, not_null]
+      - name: customer_id
+        description: Every order must resolve to a customer.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_customer_360')
+                field: customer_id
+
+  - name: fct_sessions
+    description: Sessions with resolved customer (when the device is known) and campaign.
+    columns:
+      - name: session_id
+        data_tests: [unique, not_null]
+
+  - name: fct_attribution
+    description: Order x attribution model x touchpoint credit. Credit sums to 1 per order and model.
+    columns:
+      - name: attribution_model
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [first_touch, last_touch, linear, time_decay, position_based]
+      - name: credit
+        data_tests:
+          - accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 1
+
+  - name: rpt_campaign_performance
+    description: Monthly spend, delivery, attributed orders and revenue, ROAS and CPA per campaign and attribution model.
+  - name: rpt_channel_attribution_comparison
+    description: Revenue share by channel under each attribution model (last 365 days).
+  - name: rpt_incrementality
+    description: Holdout test readout with lift, 95% CI and z-test.
+    columns:
+      - name: experiment_id
+        data_tests: [unique, not_null]
+  - name: rpt_acquisition_funnel
+    description: Lead → first-order conversion by lead source and capture month.
+  - name: rpt_welcome_journey
+    description: Second-order rate for new customers who did vs. did not receive the welcome series (observational).
